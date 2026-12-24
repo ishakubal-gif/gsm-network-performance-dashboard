@@ -65,9 +65,31 @@
     .spinner{width:28px;height:28px;border:3px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px}
     @keyframes spin{to{transform:rotate(360deg)}}
 
-    @media(max-width:600px){
-      .hdr,.controls,.table-outer{padding-left:14px;padding-right:14px}
+    @media(max-width:768px){
+      .hdr,.controls,.table-outer{padding-left:16px;padding-right:16px}
+      .hdr{height:auto;padding-top:12px;padding-bottom:12px}
+      .controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+      .ctrl-inp{width:100%;min-width:0;min-height:42px;font-size:15px}
+      .btn{width:100%;min-height:42px;text-align:center;display:inline-flex;align-items:center;justify-content:center}
       .ctrl-sep{display:none}
+      .count-badge{grid-column:1 / -1}
+    }
+    @media(max-width:640px){
+      .hdr-nav{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+      .nav-btn{text-align:center;padding:8px 10px;font-size:.75rem;min-height:38px;display:inline-flex;align-items:center;justify-content:center}
+      .table-wrap{border:none;border-radius:0;overflow:visible}
+      table,thead,tbody,th,td,tr{display:block;width:100%}
+      thead{display:none}
+      tbody tr{background:var(--bg-card);border:1px solid var(--border);border-radius:14px;padding:10px 14px;margin-bottom:12px}
+      tbody tr:last-child{margin-bottom:0}
+      td{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--border);text-align:right;word-break:break-word}
+      td:last-child{border-bottom:none}
+      td::before{content:attr(data-label);font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--txt3);text-align:left;flex-shrink:0}
+    }
+    @media(max-width:420px){
+      .hdr,.controls,.table-outer{padding-left:12px;padding-right:12px}
+      .controls{grid-template-columns:1fr}
+      .hdr-nav{grid-template-columns:1fr 1fr}
     }
   </style>
 </head>
@@ -267,15 +289,15 @@ function renderTable() {
     const rc = o.rssi >= -65 ? 's' : o.rssi >= -85 ? 'm' : 'w';
     const ts = o.submitted_at ? new Date(o.submitted_at).toLocaleString('en-IN') : '—';
     return `<tr>
-      <td class="mono">${o.id}</td>
-      <td>${escapeHtml(o.contributor_name || '—')}</td>
-      <td class="mono">${escapeHtml(o.recorded_date || '—')}</td>
-      <td class="mono">${escapeHtml(o.recorded_time || o.time || '—')}</td>
-      <td>${escapeHtml(o.location)}</td>
-      <td class="rssi-val ${rc}">${o.rssi} dBm</td>
-      <td>${Number(o.call_success) === 1 ? '<span class="call-pill ok">✅ Connected</span>' : '<span class="call-pill fail">❌ Dropped</span>'}</td>
-      <td><span class="q-badge ${escapeHtml(o.quality)}">${escapeHtml(o.quality)}</span></td>
-      <td class="mono" style="font-size:.72rem;color:var(--txt3)">${escapeHtml(ts)}</td>
+      <td class="mono" data-label="#">${o.id}</td>
+      <td data-label="Contributor">${escapeHtml(o.contributor_name || '—')}</td>
+      <td class="mono" data-label="Date">${escapeHtml(o.recorded_date || '—')}</td>
+      <td class="mono" data-label="Time">${escapeHtml(o.recorded_time || o.time || '—')}</td>
+      <td data-label="Location">${escapeHtml(o.location)}</td>
+      <td class="rssi-val ${rc}" data-label="RSSI">${o.rssi} dBm</td>
+      <td data-label="Call">${Number(o.call_success) === 1 ? '<span class="call-pill ok">✅ Connected</span>' : '<span class="call-pill fail">❌ Dropped</span>'}</td>
+      <td data-label="Quality"><span class="q-badge ${escapeHtml(o.quality)}">${escapeHtml(o.quality)}</span></td>
+      <td class="mono" data-label="Submitted" style="font-size:.72rem;color:var(--txt3)">${escapeHtml(ts)}</td>
     </tr>`;
   }).join('');
 
