@@ -51,6 +51,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
   setupQualityFilterButtons();
+  populateLocationDropdown([]);
   startLiveMode();
 });
 
@@ -172,10 +173,34 @@ function populateLocationDropdown(obs) {
   const sel = document.getElementById('filter-location');
   if (!sel) return;
   const prev = sel.value;
-  const locs = [...new Set(obs.map((o) => o.location).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  sel.innerHTML = '<option value="">All College Locations</option>' +
-    locs.map((l) => `<option value="${escapeHtml(l)}">${escapeHtml(l)}</option>`).join('');
-  if (locs.includes(prev)) sel.value = prev;
+  const vit = window.VIT_LOCATIONS || { categories: [], all: [] };
+  const knownSet = new Set(vit.all || []);
+
+  let html = '<option value="">All VIT Locations</option>';
+  for (const cat of vit.categories || []) {
+    html += `<optgroup label="${escapeHtml(cat.label)}">`;
+    for (const loc of cat.locations) {
+      html += `<option value="${escapeHtml(loc)}">${escapeHtml(loc)}</option>`;
+    }
+    html += '</optgroup>';
+  }
+
+  const legacyLocs = [...new Set(
+    (obs || []).map((o) => o.location).filter((l) => l && !knownSet.has(l))
+  )].sort((a, b) => a.localeCompare(b));
+
+  if (legacyLocs.length > 0) {
+    html += '<optgroup label="Other / Historical">';
+    for (const loc of legacyLocs) {
+      html += `<option value="${escapeHtml(loc)}">${escapeHtml(loc)}</option>`;
+    }
+    html += '</optgroup>';
+  }
+
+  sel.innerHTML = html;
+  if (prev && ([...knownSet, ...legacyLocs].includes(prev))) {
+    sel.value = prev;
+  }
 }
 
 function setupQualityFilterButtons() {

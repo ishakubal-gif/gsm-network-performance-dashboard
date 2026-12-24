@@ -134,6 +134,26 @@
     .h-call.ok{background:rgba(52,211,153,.12);color:var(--c-strong)}
     .h-call.fail{background:rgba(248,113,113,.12);color:var(--c-weak)}
     .hp-field{position:absolute;left:-9999px;opacity:0;pointer-events:none}
+
+    /* ── Searchable Categorized Location Dropdown ── */
+    .loc-select{position:relative;flex:1}
+    .loc-trigger{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--bg-card2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;color:var(--txt);font-size:.92rem;font-family:var(--font);cursor:pointer;text-align:left;transition:border-color var(--t)}
+    .loc-trigger:focus,.loc-trigger.open{outline:none;border-color:var(--blue)}
+    .loc-trigger.invalid{border-color:var(--red)}
+    .loc-trigger .placeholder{color:var(--txt3)}
+    .loc-trigger .chev{color:var(--txt2);font-size:.75rem;flex-shrink:0;transition:transform var(--t)}
+    .loc-trigger.open .chev{transform:rotate(180deg)}
+    .loc-panel{display:none;position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:80;background:#111728;border:1px solid var(--border-hl);border-radius:12px;box-shadow:0 14px 36px rgba(0,0,0,.6);overflow:hidden}
+    .loc-panel.open{display:block}
+    .loc-search-wrap{padding:10px;border-bottom:1px solid var(--border);background:var(--bg-card)}
+    .loc-search{width:100%;background:var(--bg-card2);border:1px solid var(--border);border-radius:8px;padding:9px 12px;color:var(--txt);font-size:.86rem;font-family:var(--font);outline:none}
+    .loc-search:focus{border-color:var(--blue)}
+    .loc-search::placeholder{color:var(--txt3)}
+    .loc-list{max-height:260px;overflow-y:auto;padding:6px}
+    .loc-group-lbl{padding:8px 10px 4px;font-size:.68rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--blue)}
+    .loc-option{width:100%;display:block;text-align:left;padding:9px 12px;border:none;border-radius:8px;background:transparent;color:var(--txt2);font-size:.86rem;font-family:var(--font);cursor:pointer;transition:background var(--t),color var(--t)}
+    .loc-option:hover,.loc-option.active{background:rgba(79,142,247,.14);color:var(--txt)}
+    .loc-empty{padding:14px;text-align:center;font-size:.82rem;color:var(--txt3)}
   </style>
 </head>
 <body>
@@ -143,7 +163,7 @@
     <div class="top-icon">📡</div>
     <div>
       <div class="top-title">Submit GSM Reading</div>
-      <div class="top-sub">Public Campus Field Entry · PostgreSQL</div>
+      <div class="top-sub">VIT Mumbai · Public Campus Field Entry</div>
     </div>
   </div>
   <div class="top-nav">
@@ -194,31 +214,23 @@
     </div>
 
     <div class="form-group">
-      <label class="fld-lbl" for="location">College Location <span class="req">*</span></label>
+      <label class="fld-lbl" for="loc-trigger">College Location (VIT Mumbai) <span class="req">*</span></label>
       <div class="field-row">
         <span class="fld-ico">📍</span>
-        <input class="fld-inp" id="location" type="text" maxlength="200" placeholder="e.g. Indoor - Classroom Center" list="loc-list" autocomplete="off" required/>
+        <div class="loc-select" id="loc-select">
+          <input type="hidden" id="location" value="" required/>
+          <button type="button" class="loc-trigger" id="loc-trigger" aria-haspopup="listbox" aria-expanded="false" onclick="toggleLocationPanel()">
+            <span id="loc-trigger-text" class="placeholder">Select the location where you recorded the reading</span>
+            <span class="chev">▾</span>
+          </button>
+          <div class="loc-panel" id="loc-panel" role="listbox" aria-label="VIT Mumbai College Locations">
+            <div class="loc-search-wrap">
+              <input type="text" class="loc-search" id="loc-search" placeholder="🔍 Search VIT location (e.g. M 401, Library, CMPN)…" oninput="renderLocationOptions(this.value)" autocomplete="off"/>
+            </div>
+            <div class="loc-list" id="loc-options"></div>
+          </div>
+        </div>
       </div>
-      <datalist id="loc-list">
-        <option value="Outdoor - Open Ground">
-        <option value="Outdoor - Rooftop">
-        <option value="Outdoor - Parking Lot">
-        <option value="Outdoor - Campus Gate">
-        <option value="Outdoor - Near Building Wall">
-        <option value="Indoor - Classroom Center">
-        <option value="Indoor - Near Window">
-        <option value="Indoor - Corridor">
-        <option value="Indoor - Library">
-        <option value="Indoor - Cafeteria">
-        <option value="Indoor - Elevator">
-        <option value="Indoor - Basement Staircase">
-        <option value="Indoor - Basement Center">
-        <option value="Indoor - Server Room">
-        <option value="Indoor - Meeting Room">
-        <option value="Indoor - Ground Floor Room">
-        <option value="Indoor - Top Floor">
-        <option value="Indoor - Underground Parking">
-      </datalist>
     </div>
 
     <div class="form-group">
@@ -302,6 +314,7 @@
 
 <div class="toast" id="toast"></div>
 
+<script src="locations.js"></script>
 <script>
 const API_BASE = window.location.protocol === 'file:'
   ? 'http://localhost:3000/api'
@@ -434,16 +447,97 @@ function escapeHtml(str) {
 const sessionHistory = [];
 let submitting = false;
 
+// ── Searchable Categorized VIT Location Dropdown ─────────
+function renderLocationOptions(filterText = '') {
+  const container = document.getElementById('loc-options');
+  const currentVal = document.getElementById('location').value;
+  const q = filterText.trim().toLowerCase();
+  const categories = (window.VIT_LOCATIONS && window.VIT_LOCATIONS.categories) || [];
+
+  let html = '';
+  let matches = 0;
+
+  for (const cat of categories) {
+    const filtered = q
+      ? cat.locations.filter((loc) => loc.toLowerCase().includes(q) || cat.label.toLowerCase().includes(q))
+      : cat.locations;
+
+    if (filtered.length === 0) continue;
+    matches += filtered.length;
+    html += `<div class="loc-group-lbl">${escapeHtml(cat.label)}</div>`;
+    for (const loc of filtered) {
+      const activeCls = loc === currentVal ? ' active' : '';
+      html += `<button type="button" class="loc-option${activeCls}" role="option" aria-selected="${loc === currentVal}" data-loc="${escapeHtml(loc)}">${escapeHtml(loc)}</button>`;
+    }
+  }
+
+  container.innerHTML = matches > 0 ? html : '<div class="loc-empty">No matching VIT location found.</div>';
+}
+
+function toggleLocationPanel(forceState) {
+  const panel = document.getElementById('loc-panel');
+  const trigger = document.getElementById('loc-trigger');
+  const isOpen = typeof forceState === 'boolean' ? forceState : !panel.classList.contains('open');
+
+  panel.classList.toggle('open', isOpen);
+  trigger.classList.toggle('open', isOpen);
+  trigger.setAttribute('aria-expanded', String(isOpen));
+
+  if (isOpen) {
+    const search = document.getElementById('loc-search');
+    search.value = '';
+    renderLocationOptions('');
+    setTimeout(() => search.focus(), 20);
+  }
+}
+
+function selectLocation(loc) {
+  const hidden = document.getElementById('location');
+  const textEl = document.getElementById('loc-trigger-text');
+  const trigger = document.getElementById('loc-trigger');
+  hidden.value = loc;
+  if (loc) {
+    textEl.textContent = loc;
+    textEl.classList.remove('placeholder');
+  } else {
+    textEl.textContent = 'Select the location where you recorded the reading';
+    textEl.classList.add('placeholder');
+  }
+  trigger.classList.remove('invalid');
+  toggleLocationPanel(false);
+}
+
+document.getElementById('loc-options').addEventListener('click', (e) => {
+  const btn = e.target.closest('.loc-option');
+  if (btn && btn.dataset.loc) {
+    selectLocation(btn.dataset.loc);
+  }
+});
+
+document.addEventListener('click', (e) => {
+  const wrapper = document.getElementById('loc-select');
+  if (wrapper && !wrapper.contains(e.target)) {
+    toggleLocationPanel(false);
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') toggleLocationPanel(false);
+});
+
+renderLocationOptions('');
+
 async function submitReading() {
   if (submitting) return;
 
   const nameInput = document.getElementById('contributor-name');
   const dateInput = document.getElementById('recorded-date');
   const locInput = document.getElementById('location');
+  const locTrigger = document.getElementById('loc-trigger');
   const manualInput = document.getElementById('rssi-manual');
   const website = document.getElementById('website').value;
 
-  [nameInput, dateInput, locInput, manualInput].forEach((el) => el.classList.remove('invalid'));
+  [nameInput, dateInput, locTrigger, manualInput].forEach((el) => el.classList.remove('invalid'));
 
   const contributorName = nameInput.value.trim();
   const recordedDate = dateInput.value.trim();
@@ -461,9 +555,9 @@ async function submitReading() {
     showError('Please select a recording date.');
     return;
   }
-  if (!location) {
-    locInput.classList.add('invalid');
-    showError('Please enter the college location.');
+  if (!location || !(window.VIT_LOCATIONS && window.VIT_LOCATIONS.isValidLocation(location))) {
+    locTrigger.classList.add('invalid');
+    showError('Please select a valid VIT Mumbai location from the dropdown.');
     return;
   }
   if (!Number.isFinite(rssiValue) || rssiValue < -125 || rssiValue > -20) {
@@ -512,7 +606,7 @@ async function submitReading() {
     ping();
 
     selectCall(null);
-    locInput.value = '';
+    selectLocation('');
     manualInput.value = '';
     refreshTime();
   } catch (e) {
