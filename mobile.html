@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <title>Submit GSM Reading — GSM Network Performance Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg-deep:#0b0f1a; --bg-card:#151c2e; --bg-card2:#1a2236;
+      --border:rgba(255,255,255,0.08); --border-hl:rgba(255,255,255,0.14);
+      --txt:#e8ecf5; --txt2:#8b9ab8; --txt3:#4a5872;
+      --blue:#4f8ef7; --green:#34d399; --orange:#fb923c;
+      --red:#f87171; --yellow:#fbbf24; --purple:#a78bfa;
+      --c-strong:#34d399; --c-medium:#fbbf24; --c-weak:#f87171;
+      --r:14px; --t:.2s ease; --font:'Inter',sans-serif; --mono:'JetBrains Mono',monospace;
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:var(--font);background:var(--bg-deep);color:var(--txt);min-height:100vh;padding-bottom:48px;overflow-x:hidden}
+    a{color:inherit;text-decoration:none}
+
+    /* ── Top bar ── */
+    .top-bar{position:sticky;top:0;z-index:50;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;background:rgba(11,15,26,.94);backdrop-filter:blur(16px);border-bottom:1px solid var(--border);flex-wrap:wrap}
+    .top-brand{display:flex;align-items:center;gap:10px}
+    .top-icon{width:36px;height:36px;background:linear-gradient(135deg,var(--blue),var(--purple));border-radius:10px;display:grid;place-items:center;font-size:1.1rem;flex-shrink:0}
+    .top-title{font-size:.9rem;font-weight:700}
+    .top-sub{font-size:.68rem;color:var(--txt2)}
+    .top-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .nav-pill{padding:6px 12px;border-radius:50px;font-size:.74rem;font-weight:600;border:1px solid var(--border);background:var(--bg-card);color:var(--txt2);transition:all var(--t);white-space:nowrap}
+    .nav-pill:hover{border-color:var(--border-hl);color:var(--txt)}
+    .nav-pill.active{border-color:rgba(79,142,247,.5);color:var(--blue);background:rgba(79,142,247,.12)}
+    .ping{display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:50px;font-size:.72rem;font-weight:700;border:1px solid var(--border);background:var(--bg-card);color:var(--txt2);white-space:nowrap}
+    .ping.ok{border-color:rgba(52,211,153,.4);color:var(--c-strong);background:rgba(52,211,153,.08)}
+    .ping.err{border-color:rgba(248,113,113,.4);color:var(--c-weak);background:rgba(248,113,113,.08)}
+    .ping-dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+    .ping.ok .ping-dot{animation:blink 1.4s infinite}
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+    /* ── Container ── */
+    .wrap{max-width:540px;margin:0 auto;padding:22px 16px}
+
+    /* ── Cards ── */
+    .card{background:var(--bg-card);border:1px solid var(--border);border-radius:20px;padding:20px;margin-bottom:14px}
+    .section-tag{font-size:.66rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--blue);margin-bottom:6px}
+    .card-title{font-size:.98rem;font-weight:700;display:flex;align-items:center;gap:8px;margin-bottom:4px}
+    .card-hint{font-size:.76rem;color:var(--txt2);margin-bottom:14px}
+    .req{color:var(--red);font-weight:700}
+
+    /* ── Form fields ── */
+    .form-group{margin-bottom:14px}
+    .form-group:last-child{margin-bottom:0}
+    .fld-lbl{display:block;font-size:.78rem;font-weight:600;color:var(--txt2);margin-bottom:6px}
+    .field-row{display:flex;align-items:center;gap:10px}
+    .fld-ico{font-size:1.1rem;width:28px;text-align:center;flex-shrink:0}
+    .fld-inp{flex:1;width:100%;background:var(--bg-card2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;color:var(--txt);font-size:.92rem;font-family:var(--font);outline:none;transition:border-color var(--t)}
+    .fld-inp:focus{border-color:var(--blue)}
+    .fld-inp::placeholder{color:var(--txt3)}
+    .fld-inp.invalid{border-color:var(--red)}
+    input[type="date"].fld-inp{color-scheme:dark}
+
+    /* ── dBm Help box ── */
+    .help-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;padding:10px 14px;background:rgba(79,142,247,.08);border:1px solid rgba(79,142,247,.25);border-radius:12px;font-size:.82rem;font-weight:600;color:var(--blue);margin-bottom:6px;user-select:none}
+    .help-toggle .arrow{transition:transform var(--t)}
+    .help-toggle.open .arrow{transform:rotate(180deg)}
+    .help-body{display:none;padding:14px;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:12px;font-size:.8rem;line-height:1.65;color:var(--txt2);margin-bottom:10px}
+    .help-body.open{display:block}
+    .help-row{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;margin-bottom:4px}
+    .help-row:last-child{margin-bottom:0}
+    .help-row.strong-row{background:rgba(52,211,153,.08)}
+    .help-row.medium-row{background:rgba(251,191,36,.08)}
+    .help-row.weak-row{background:rgba(248,113,113,.08)}
+    .help-row.vweak-row{background:rgba(248,113,113,.05)}
+    .hr-val{font-family:var(--mono);font-weight:700;min-width:84px;font-size:.82rem}
+    .strong-row .hr-val{color:var(--c-strong)}
+    .medium-row .hr-val{color:var(--c-medium)}
+    .weak-row .hr-val,.vweak-row .hr-val{color:var(--c-weak)}
+
+    /* ── RSSI display ── */
+    .rssi-big{text-align:center;margin-bottom:12px}
+    .rssi-num{font-family:var(--mono);font-size:2.8rem;font-weight:800;line-height:1;transition:color var(--t)}
+    .rssi-lbl{font-size:.82rem;color:var(--txt2);margin-top:3px}
+    input[type=range]{width:100%;-webkit-appearance:none;height:6px;border-radius:50px;background:linear-gradient(90deg,var(--c-weak),var(--c-medium),var(--c-strong));outline:none;margin-bottom:8px}
+    input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--txt);border:3px solid var(--bg-deep);cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+    input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--txt);border:3px solid var(--bg-deep);cursor:pointer}
+    .range-labels{display:flex;justify-content:space-between;font-size:.65rem;color:var(--txt3);font-family:var(--mono)}
+    .presets{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+    .preset-btn{flex:1;min-width:52px;padding:8px 4px;border-radius:8px;border:1px solid var(--border);background:var(--bg-card2);color:var(--txt2);font-size:.75rem;font-family:var(--mono);font-weight:600;cursor:pointer;text-align:center;transition:all var(--t)}
+    .preset-btn:hover,.preset-btn.act{border-color:var(--blue);color:var(--blue);background:rgba(79,142,247,.1)}
+
+    /* ── Call toggle ── */
+    .call-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .call-btn{padding:16px 10px;border-radius:14px;border:2px solid var(--border);background:var(--bg-card2);color:var(--txt2);font-size:.88rem;font-weight:700;cursor:pointer;text-align:center;transition:all var(--t);font-family:var(--font)}
+    .call-btn .ico{font-size:1.5rem;display:block;margin-bottom:4px}
+    .call-btn.sel-ok{border-color:var(--c-strong);color:var(--c-strong);background:rgba(52,211,153,.1)}
+    .call-btn.sel-fail{border-color:var(--c-weak);color:var(--c-weak);background:rgba(248,113,113,.1)}
+
+    /* ── Time row ── */
+    .time-row{display:flex;gap:10px}
+    .time-badge{flex:1;font-family:var(--mono);font-size:.82rem;background:var(--bg-card2);border:1px solid var(--border);border-radius:8px;padding:10px 14px;color:var(--txt2)}
+    .time-refresh{padding:10px 14px;border-radius:8px;border:1px solid var(--border);background:var(--bg-card2);color:var(--txt2);font-size:.78rem;cursor:pointer;font-family:var(--font);white-space:nowrap;transition:all var(--t)}
+    .time-refresh:hover{border-color:var(--border-hl);color:var(--txt)}
+
+    /* ── Alerts & confirmation ── */
+    .alert{display:none;border-radius:14px;padding:14px 16px;font-size:.84rem;line-height:1.5;margin-bottom:14px}
+    .alert.show{display:block}
+    .alert-err{background:rgba(248,113,113,.12);border:1px solid rgba(248,113,113,.4);color:#fecaca}
+    .alert-ok{background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.4);color:#bbf7d0}
+    .confirm-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+    .confirm-link{padding:7px 12px;border-radius:8px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);font-size:.76rem;font-weight:700;color:var(--txt)}
+
+    /* ── Submit ── */
+    .submit-btn{width:100%;padding:17px;background:linear-gradient(135deg,var(--blue),var(--purple));color:#fff;border:none;border-radius:20px;font-size:1rem;font-weight:800;font-family:var(--font);cursor:pointer;letter-spacing:.02em;transition:opacity var(--t),transform var(--t);margin-bottom:14px}
+    .submit-btn:active{opacity:.85;transform:scale(.98)}
+    .submit-btn:disabled{opacity:.5;cursor:not-allowed}
+
+    /* ── Toast ── */
+    .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(120px);background:var(--bg-card);border:1px solid var(--border);border-radius:20px;padding:13px 24px;font-size:.88rem;font-weight:600;z-index:999;transition:transform .35s cubic-bezier(.34,1.56,.64,1);white-space:nowrap;pointer-events:none;min-width:200px;text-align:center}
+    .toast.show{transform:translateX(-50%) translateY(0)}
+    .toast.ok{border-color:rgba(52,211,153,.5);color:var(--c-strong)}
+    .toast.err{border-color:rgba(248,113,113,.5);color:var(--c-weak)}
+
+    /* ── History ── */
+    .sec-lbl{font-size:.68rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--txt3);margin-bottom:8px}
+    .history-card{background:var(--bg-card);border:1px solid var(--border);border-radius:20px;padding:18px 20px}
+    .hist-empty{font-size:.8rem;color:var(--txt3);text-align:center;padding:12px 0}
+    .hist-item{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--border)}
+    .hist-item:last-child{border-bottom:none;padding-bottom:0}
+    .h-rssi{font-family:var(--mono);font-size:.88rem;font-weight:700;min-width:72px}
+    .h-rssi.strong{color:var(--c-strong)}.h-rssi.medium{color:var(--c-medium)}.h-rssi.weak{color:var(--c-weak)}
+    .h-info{flex:1;overflow:hidden}
+    .h-loc{font-size:.78rem;color:var(--txt2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .h-time{font-size:.7rem;color:var(--txt3);font-family:var(--mono)}
+    .h-call{font-size:.72rem;font-weight:700;padding:3px 10px;border-radius:50px;white-space:nowrap}
+    .h-call.ok{background:rgba(52,211,153,.12);color:var(--c-strong)}
+    .h-call.fail{background:rgba(248,113,113,.12);color:var(--c-weak)}
+    .hp-field{position:absolute;left:-9999px;opacity:0;pointer-events:none}
+  </style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div class="top-brand">
+    <div class="top-icon">📡</div>
+    <div>
+      <div class="top-title">Submit GSM Reading</div>
+      <div class="top-sub">Public Campus Field Entry · PostgreSQL</div>
+    </div>
+  </div>
+  <div class="top-nav">
+    <a class="nav-pill" href="index.html">📊 Dashboard</a>
+    <a class="nav-pill active" href="mobile.html">📝 Submit Reading</a>
+    <a class="nav-pill" href="admin.html">🗂️ All Records</a>
+    <a class="nav-pill" href="/api/export/csv" download>📥 Download CSV</a>
+    <div class="ping err" id="ping">
+      <div class="ping-dot"></div>
+      <span id="ping-txt">Checking…</span>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="alert alert-err" id="form-error" role="alert"></div>
+  <div class="alert alert-ok" id="form-success" role="status"></div>
+
+  <!-- Honeypot anti-spam field -->
+  <input class="hp-field" type="text" id="website" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"/>
+
+  <!-- ── User Information ───────────────────────────── -->
+  <div class="card">
+    <div class="section-tag">User Information</div>
+    <div class="card-title">👤 Contributor Details</div>
+    <div class="card-hint">Enter your name so your reading is credited in the dataset.</div>
+    <div class="form-group">
+      <label class="fld-lbl" for="contributor-name">Your Name <span class="req">*</span></label>
+      <div class="field-row">
+        <span class="fld-ico">🧑</span>
+        <input class="fld-inp" id="contributor-name" type="text" maxlength="120" placeholder="e.g. Aarav Sharma" autocomplete="name" required/>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Reading Date & Location ────────────────────── -->
+  <div class="card">
+    <div class="section-tag">Reading Information</div>
+    <div class="card-title">📅 Date &amp; College Location</div>
+    <div class="card-hint">Record the date and exact place on campus where you measured the signal.</div>
+
+    <div class="form-group">
+      <label class="fld-lbl" for="recorded-date">Recording Date <span class="req">*</span></label>
+      <div class="field-row">
+        <span class="fld-ico">🗓️</span>
+        <input class="fld-inp" id="recorded-date" type="date" required/>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="fld-lbl" for="location">College Location <span class="req">*</span></label>
+      <div class="field-row">
+        <span class="fld-ico">📍</span>
+        <input class="fld-inp" id="location" type="text" maxlength="200" placeholder="e.g. Indoor - Classroom Center" list="loc-list" autocomplete="off" required/>
+      </div>
+      <datalist id="loc-list">
+        <option value="Outdoor - Open Ground">
+        <option value="Outdoor - Rooftop">
+        <option value="Outdoor - Parking Lot">
+        <option value="Outdoor - Campus Gate">
+        <option value="Outdoor - Near Building Wall">
+        <option value="Indoor - Classroom Center">
+        <option value="Indoor - Near Window">
+        <option value="Indoor - Corridor">
+        <option value="Indoor - Library">
+        <option value="Indoor - Cafeteria">
+        <option value="Indoor - Elevator">
+        <option value="Indoor - Basement Staircase">
+        <option value="Indoor - Basement Center">
+        <option value="Indoor - Server Room">
+        <option value="Indoor - Meeting Room">
+        <option value="Indoor - Ground Floor Room">
+        <option value="Indoor - Top Floor">
+        <option value="Indoor - Underground Parking">
+      </datalist>
+    </div>
+
+    <div class="form-group">
+      <label class="fld-lbl">Recording Time (24-hr)</label>
+      <div class="time-row">
+        <div class="time-badge" id="time-disp">—</div>
+        <button class="time-refresh" type="button" onclick="refreshTime()">↻ Refresh</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── RSSI ───────────────────────────────────────── -->
+  <div class="card">
+    <div class="card-title">📶 Signal Strength (RSSI) <span class="req">*</span></div>
+    <div class="card-hint">Record from phone Settings → About Phone → Status → Signal Strength (dBm)</div>
+
+    <div class="help-toggle" id="help-toggle" onclick="toggleHelp()">
+      <span>❓ What is RSSI / dBm? How do I read it?</span>
+      <span class="arrow">▾</span>
+    </div>
+    <div class="help-body" id="help-body">
+      <p style="margin-bottom:10px;">
+        <strong style="color:var(--txt)">RSSI</strong> (Received Signal Strength Indicator) measures how strong
+        the signal from the nearest mobile tower is at your location, in <strong style="color:var(--txt)">dBm</strong>.
+      </p>
+      <div class="help-row strong-row"><div class="hr-val">−55 dBm</div><div>✅ <strong>Strong</strong> — excellent signal, calls connect reliably</div></div>
+      <div class="help-row medium-row"><div class="hr-val">−75 dBm</div><div>⚠️ <strong>Medium</strong> — usable signal indoors</div></div>
+      <div class="help-row weak-row"><div class="hr-val">−95 dBm</div><div>🔴 <strong>Weak</strong> — poor signal, calls may drop</div></div>
+      <div class="help-row vweak-row"><div class="hr-val">−115 dBm</div><div>❌ <strong>Very Weak</strong> — almost no signal</div></div>
+    </div>
+
+    <div class="rssi-big" style="margin-top:14px;">
+      <div class="rssi-num" id="rssi-num">−75</div>
+      <div class="rssi-lbl">dBm &nbsp;·&nbsp; <span id="rssi-qlbl" style="color:var(--c-medium)">Medium</span></div>
+    </div>
+
+    <input type="range" id="rssi-range" min="-125" max="-40" step="1" value="-75" oninput="onSlider(this.value)"/>
+    <div class="range-labels">
+      <span>−125 (No Signal)</span>
+      <span>−85 (Weak Limit)</span>
+      <span>−65 (Med/Strong)</span>
+      <span>−40</span>
+    </div>
+
+    <div class="presets">
+      <button class="preset-btn" type="button" onclick="setRSSI(-55)">−55</button>
+      <button class="preset-btn" type="button" onclick="setRSSI(-70)">−70</button>
+      <button class="preset-btn" type="button" onclick="setRSSI(-85)">−85</button>
+      <button class="preset-btn" type="button" onclick="setRSSI(-100)">−100</button>
+      <button class="preset-btn" type="button" onclick="setRSSI(-115)">−115</button>
+    </div>
+
+    <div class="field-row" style="margin-top:12px;">
+      <span class="fld-ico">✏️</span>
+      <input class="fld-inp" id="rssi-manual" type="number" step="0.1" placeholder="Or type exact value, e.g. -72" min="-125" max="-20" oninput="onManual(this.value)"/>
+    </div>
+  </div>
+
+  <!-- ── Call Result ────────────────────────────────── -->
+  <div class="card">
+    <div class="card-title">📞 Call Result <span class="req">*</span></div>
+    <div class="card-hint">Did the test call connect successfully at this location?</div>
+    <div class="call-grid">
+      <button class="call-btn" type="button" id="btn-ok" onclick="selectCall(1)"><span class="ico">✅</span>Connected</button>
+      <button class="call-btn" type="button" id="btn-fail" onclick="selectCall(0)"><span class="ico">❌</span>Dropped</button>
+    </div>
+  </div>
+
+  <!-- ── Submit ─────────────────────────────────────── -->
+  <button class="submit-btn" type="button" id="submit-btn" onclick="submitReading()">
+    📤 Submit GSM Reading
+  </button>
+
+  <!-- ── Session History ────────────────────────────── -->
+  <p class="sec-lbl">Your Recent Submissions (This Session)</p>
+  <div class="history-card">
+    <div id="hist-count" style="font-size:.82rem;font-weight:700;color:var(--txt2);margin-bottom:12px;">No readings submitted yet</div>
+    <div id="hist-list"><div class="hist-empty">Submit your first reading above ↑</div></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API_BASE = window.location.protocol === 'file:'
+  ? 'http://localhost:3000/api'
+  : `${window.location.origin}/api`;
+
+// Default recording date to today (local)
+(function initDate() {
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  document.getElementById('recorded-date').value = `${yyyy}-${mm}-${dd}`;
+  const savedName = localStorage.getItem('gsm_contributor_name');
+  if (savedName) document.getElementById('contributor-name').value = savedName;
+})();
+
+function quality(rssi) {
+  if (rssi >= -65) return { label: 'Strong', color: 'var(--c-strong)', cls: 'strong' };
+  if (rssi >= -85) return { label: 'Medium', color: 'var(--c-medium)', cls: 'medium' };
+  return { label: 'Weak', color: 'var(--c-weak)', cls: 'weak' };
+}
+
+let currentRSSI = -75;
+
+function updateRSSIUI(val) {
+  currentRSSI = val;
+  const q = quality(val);
+  const numEl = document.getElementById('rssi-num');
+  const lblEl = document.getElementById('rssi-qlbl');
+  numEl.textContent = val;
+  numEl.style.color = q.color;
+  lblEl.textContent = q.label;
+  lblEl.style.color = q.color;
+  document.getElementById('rssi-range').value = Math.min(-40, Math.max(-125, val));
+  document.querySelectorAll('.preset-btn').forEach((b) => {
+    b.classList.toggle('act', parseInt(b.textContent.replace('−', '-'), 10) === val);
+  });
+}
+
+function onSlider(v) {
+  document.getElementById('rssi-manual').value = '';
+  updateRSSIUI(parseFloat(v));
+}
+
+function onManual(v) {
+  if (v === '') return;
+  const n = parseFloat(v);
+  if (!Number.isNaN(n) && n >= -125 && n <= -20) {
+    updateRSSIUI(n);
+  }
+}
+
+function setRSSI(v) {
+  document.getElementById('rssi-manual').value = '';
+  updateRSSIUI(v);
+}
+
+updateRSSIUI(-75);
+
+function toggleHelp() {
+  document.getElementById('help-toggle').classList.toggle('open');
+  document.getElementById('help-body').classList.toggle('open');
+}
+
+let selectedCall = null;
+function selectCall(v) {
+  selectedCall = v;
+  document.getElementById('btn-ok').className = 'call-btn' + (v === 1 ? ' sel-ok' : '');
+  document.getElementById('btn-fail').className = 'call-btn' + (v === 0 ? ' sel-fail' : '');
+}
+
+function refreshTime() {
+  const t = new Date().toLocaleTimeString('en-IN', { hour12: false, hour: '2-digit', minute: '2-digit' });
+  document.getElementById('time-disp').textContent = t;
+  return t;
+}
+refreshTime();
+
+async function ping() {
+  const el = document.getElementById('ping');
+  const tx = document.getElementById('ping-txt');
+  try {
+    const r = await fetch(`${API_BASE}/status`, { signal: AbortSignal.timeout(4000) });
+    if (!r.ok) throw new Error();
+    const d = await r.json();
+    el.className = 'ping ok';
+    tx.textContent = `Online · ${d.readings} readings`;
+  } catch {
+    el.className = 'ping err';
+    tx.textContent = 'Offline';
+  }
+}
+ping();
+setInterval(ping, 15000);
+
+function showError(msg) {
+  const errEl = document.getElementById('form-error');
+  const okEl = document.getElementById('form-success');
+  okEl.classList.remove('show');
+  errEl.textContent = `⚠️ ${msg}`;
+  errEl.classList.add('show');
+  errEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  toast(`⚠️ ${msg}`, 'err');
+}
+
+function showSuccess(reading) {
+  const errEl = document.getElementById('form-error');
+  const okEl = document.getElementById('form-success');
+  errEl.classList.remove('show');
+  okEl.innerHTML = `
+    <strong>✅ Reading #${reading.id} saved to PostgreSQL!</strong><br/>
+    <span>${escapeHtml(reading.contributor_name)} · ${escapeHtml(reading.recorded_date)} · ${escapeHtml(reading.location)} · ${reading.rssi} dBm (${escapeHtml(reading.quality)})</span>
+    <div class="confirm-actions">
+      <a class="confirm-link" href="index.html">📊 View Dashboard</a>
+      <a class="confirm-link" href="admin.html">🗂️ View All Records</a>
+    </div>
+  `;
+  okEl.classList.add('show');
+  toast(`✅ Reading #${reading.id} saved`, 'ok');
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+const sessionHistory = [];
+let submitting = false;
+
+async function submitReading() {
+  if (submitting) return;
+
+  const nameInput = document.getElementById('contributor-name');
+  const dateInput = document.getElementById('recorded-date');
+  const locInput = document.getElementById('location');
+  const manualInput = document.getElementById('rssi-manual');
+  const website = document.getElementById('website').value;
+
+  [nameInput, dateInput, locInput, manualInput].forEach((el) => el.classList.remove('invalid'));
+
+  const contributorName = nameInput.value.trim();
+  const recordedDate = dateInput.value.trim();
+  const location = locInput.value.trim();
+  const manualRaw = manualInput.value.trim();
+  const rssiValue = manualRaw !== '' ? parseFloat(manualRaw) : currentRSSI;
+
+  if (!contributorName) {
+    nameInput.classList.add('invalid');
+    showError('Please enter your name.');
+    return;
+  }
+  if (!recordedDate) {
+    dateInput.classList.add('invalid');
+    showError('Please select a recording date.');
+    return;
+  }
+  if (!location) {
+    locInput.classList.add('invalid');
+    showError('Please enter the college location.');
+    return;
+  }
+  if (!Number.isFinite(rssiValue) || rssiValue < -125 || rssiValue > -20) {
+    manualInput.classList.add('invalid');
+    showError('RSSI must be a valid number between -125 and -20 dBm.');
+    return;
+  }
+  if (selectedCall === null) {
+    showError('Please select whether the call Connected or Dropped.');
+    return;
+  }
+
+  localStorage.setItem('gsm_contributor_name', contributorName);
+  const time = refreshTime();
+  const btn = document.getElementById('submit-btn');
+
+  submitting = true;
+  btn.disabled = true;
+  btn.textContent = '⏳ Saving to Database…';
+
+  try {
+    const r = await fetch(`${API_BASE}/data`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contributor_name: contributorName,
+        recorded_date: recordedDate,
+        location,
+        rssi: rssiValue,
+        call_success: selectedCall,
+        time,
+        website,
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      throw new Error(d.error || `Server error (HTTP ${r.status})`);
+    }
+
+    showSuccess(d.reading);
+    sessionHistory.unshift(d.reading);
+    if (sessionHistory.length > 8) sessionHistory.pop();
+    renderHistory();
+    ping();
+
+    selectCall(null);
+    locInput.value = '';
+    manualInput.value = '';
+    refreshTime();
+  } catch (e) {
+    showError(e.message || 'Could not submit reading.');
+  } finally {
+    submitting = false;
+    btn.disabled = false;
+    btn.textContent = '📤 Submit GSM Reading';
+  }
+}
+
+function renderHistory() {
+  const list = document.getElementById('hist-list');
+  const cnt = document.getElementById('hist-count');
+  cnt.textContent = `${sessionHistory.length} reading(s) submitted this session`;
+  if (!sessionHistory.length) {
+    list.innerHTML = '<div class="hist-empty">Submit your first reading above ↑</div>';
+    return;
+  }
+  list.innerHTML = sessionHistory.map((r) => {
+    const q = quality(r.rssi);
+    const cHtml = Number(r.call_success) === 1
+      ? '<span class="h-call ok">Connected</span>'
+      : '<span class="h-call fail">Dropped</span>';
+    return `
+      <div class="hist-item">
+        <div class="h-rssi ${q.cls}">${r.rssi} dBm</div>
+        <div class="h-info">
+          <div class="h-loc">${escapeHtml(r.location)}</div>
+          <div class="h-time">${escapeHtml(r.contributor_name)} · ${escapeHtml(r.recorded_date)} ${escapeHtml(r.recorded_time || '')}</div>
+        </div>
+        ${cHtml}
+      </div>`;
+  }).join('');
+}
+
+let tTimer;
+function toast(msg, type = 'ok') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = `toast ${type} show`;
+  clearTimeout(tTimer);
+  tTimer = setTimeout(() => el.classList.remove('show'), 3400);
+}
+</script>
+</body>
+</html>

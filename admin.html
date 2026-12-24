@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>All Records — GSM Network Performance Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+  <style>
+    :root{
+      --bg:#0b0f1a;--bg-main:#0f1422;--bg-card:#151c2e;--bg-card2:#1a2236;
+      --border:rgba(255,255,255,.08);--border-hl:rgba(255,255,255,.14);
+      --txt:#e8ecf5;--txt2:#8b9ab8;--txt3:#4a5872;
+      --blue:#4f8ef7;--green:#34d399;--orange:#fb923c;
+      --red:#f87171;--yellow:#fbbf24;--purple:#a78bfa;
+      --c-strong:#34d399;--c-medium:#fbbf24;--c-weak:#f87171;
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--txt);min-height:100vh}
+    a{color:inherit;text-decoration:none}
+
+    .hdr{position:sticky;top:0;z-index:50;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 28px;background:rgba(11,15,26,.94);backdrop-filter:blur(16px);border-bottom:1px solid var(--border);flex-wrap:wrap}
+    .hdr-brand{display:flex;align-items:center;gap:10px}
+    .hdr-icon{width:34px;height:34px;background:linear-gradient(135deg,var(--blue),var(--purple));border-radius:9px;display:grid;place-items:center;font-size:1rem;flex-shrink:0}
+    .hdr-title{font-size:.9rem;font-weight:700}
+    .hdr-sub{font-size:.68rem;color:var(--txt2)}
+    .hdr-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .nav-btn{padding:7px 14px;border-radius:50px;border:1px solid var(--border);background:var(--bg-card);color:var(--txt2);font-size:.78rem;font-weight:600;transition:all .2s ease;white-space:nowrap}
+    .nav-btn:hover{border-color:var(--border-hl);color:var(--txt)}
+    .nav-btn.active{border-color:rgba(167,139,250,.5);color:var(--purple);background:rgba(167,139,250,.12)}
+    .nav-btn.csv{border-color:rgba(251,191,36,.45);color:var(--yellow);background:rgba(251,191,36,.1)}
+
+    .controls{padding:16px 28px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--bg-card)}
+    .ctrl-inp{background:var(--bg-card2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--txt);font-family:'Inter',sans-serif;font-size:.82rem;outline:none;transition:border-color .2s ease;min-width:165px}
+    .ctrl-inp:focus{border-color:var(--blue)}
+    .ctrl-inp::placeholder{color:var(--txt3)}
+    input[type="date"].ctrl-inp{color-scheme:dark}
+    select.ctrl-inp{cursor:pointer}
+    .btn{padding:8px 14px;border-radius:8px;border:1px solid var(--border);background:var(--bg-card2);color:var(--txt2);font-size:.78rem;font-weight:700;font-family:'Inter',sans-serif;cursor:pointer;white-space:nowrap;transition:all .2s ease}
+    .btn:hover{border-color:var(--border-hl);color:var(--txt)}
+    .btn-blue{border-color:rgba(79,142,247,.4);color:var(--blue);background:rgba(79,142,247,.08)}
+    .btn-green{border-color:rgba(52,211,153,.4);color:var(--green);background:rgba(52,211,153,.08)}
+    .ctrl-sep{flex:1}
+    .count-badge{font-size:.78rem;color:var(--txt2);white-space:nowrap}
+
+    .table-outer{padding:0 28px 60px}
+    .table-wrap{overflow-x:auto;border-radius:16px;border:1px solid var(--border);margin-top:16px}
+    table{width:100%;border-collapse:collapse;font-size:.83rem}
+    thead tr{background:var(--bg-card2)}
+    th{padding:12px 14px;text-align:left;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--txt3);border-bottom:1px solid var(--border);white-space:nowrap}
+    td{padding:11px 14px;border-bottom:1px solid var(--border);color:var(--txt2)}
+    tr:last-child td{border-bottom:none}
+    tr:hover td{background:rgba(255,255,255,.02)}
+    td.mono{font-family:'JetBrains Mono',monospace;font-size:.82rem}
+    .rssi-val{font-family:'JetBrains Mono',monospace;font-weight:600}
+    .rssi-val.s{color:var(--c-strong)}.rssi-val.m{color:var(--c-medium)}.rssi-val.w{color:var(--c-weak)}
+    .call-pill{padding:3px 10px;border-radius:50px;font-size:.72rem;font-weight:700;white-space:nowrap}
+    .call-pill.ok{background:rgba(52,211,153,.12);color:var(--c-strong)}
+    .call-pill.fail{background:rgba(248,113,113,.12);color:var(--c-weak)}
+    .q-badge{padding:3px 10px;border-radius:50px;font-size:.72rem;font-weight:700}
+    .q-badge.Strong{background:rgba(52,211,153,.15);color:var(--c-strong)}
+    .q-badge.Medium{background:rgba(251,191,36,.15);color:var(--c-medium)}
+    .q-badge.Weak{background:rgba(248,113,113,.15);color:var(--c-weak)}
+
+    .empty{text-align:center;padding:60px 20px;color:var(--txt3)}
+    .spinner{width:28px;height:28px;border:3px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px}
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    @media(max-width:600px){
+      .hdr,.controls,.table-outer{padding-left:14px;padding-right:14px}
+      .ctrl-sep{display:none}
+    }
+  </style>
+</head>
+<body>
+
+<header class="hdr">
+  <div class="hdr-brand">
+    <div class="hdr-icon">🗂️</div>
+    <div>
+      <div class="hdr-title">All GSM Records</div>
+      <div class="hdr-sub">Live PostgreSQL Dataset · Search, Filter &amp; Export</div>
+    </div>
+  </div>
+  <div class="hdr-nav">
+    <a class="nav-btn" href="index.html">📊 Dashboard</a>
+    <a class="nav-btn" href="mobile.html">📝 Submit Reading</a>
+    <a class="nav-btn active" href="admin.html">🗂️ All Records</a>
+    <a class="nav-btn csv" id="csv-export-btn" href="/api/export/csv" download>📥 Download CSV</a>
+  </div>
+</header>
+
+<div class="controls">
+  <input class="ctrl-inp" id="search-contributor" type="text" placeholder="🔍 Search contributor…" oninput="renderTable()"/>
+  <input class="ctrl-inp" id="date-filter" type="date" title="Filter by recording date" onchange="renderTable()"/>
+  <select class="ctrl-inp" id="loc-filter" onchange="renderTable()">
+    <option value="">All Locations</option>
+  </select>
+  <select class="ctrl-inp" id="qual-filter" onchange="renderTable()">
+    <option value="">All Quality</option>
+    <option value="Strong">Strong</option>
+    <option value="Medium">Medium</option>
+    <option value="Weak">Weak</option>
+  </select>
+  <select class="ctrl-inp" id="call-filter" onchange="renderTable()">
+    <option value="">All Calls</option>
+    <option value="1">Connected</option>
+    <option value="0">Dropped</option>
+  </select>
+  <select class="ctrl-inp" id="sort-order" onchange="renderTable()">
+    <option value="date_desc">Sort: Date (Newest)</option>
+    <option value="date_asc">Sort: Date (Oldest)</option>
+    <option value="id_desc">Sort: Latest Submitted</option>
+  </select>
+  <button class="btn" type="button" onclick="resetFilters()">↺ Reset</button>
+  <div class="ctrl-sep"></div>
+  <a class="btn btn-green" id="json-export-btn" href="/api/export/json" download>📄 JSON</a>
+  <a class="btn btn-blue" id="csv-export-btn-2" href="/api/export/csv" download>📥 Download CSV</a>
+  <span class="count-badge" id="count-badge">Loading…</span>
+</div>
+
+<div class="table-outer">
+  <div class="table-wrap" id="table-wrap">
+    <div class="empty"><div class="spinner"></div><p>Loading records from PostgreSQL…</p></div>
+  </div>
+</div>
+
+<script>
+const API = window.location.protocol === 'file:'
+  ? 'http://localhost:3000/api'
+  : `${window.location.origin}/api`;
+
+let allObs = [];
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+async function loadData() {
+  try {
+    const r = await fetch(`${API}/data`, { signal: AbortSignal.timeout(6000) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const j = await r.json();
+    allObs = j.observations || [];
+    populateLocationFilter();
+    renderTable();
+  } catch (e) {
+    document.getElementById('table-wrap').innerHTML =
+      `<div class="empty"><p>❌ Could not load records: ${escapeHtml(e.message)}</p></div>`;
+    document.getElementById('count-badge').textContent = 'Offline';
+  }
+}
+
+function populateLocationFilter() {
+  const sel = document.getElementById('loc-filter');
+  const prev = sel.value;
+  const locs = [...new Set(allObs.map((o) => o.location).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  sel.innerHTML = '<option value="">All Locations</option>' +
+    locs.map((l) => `<option value="${escapeHtml(l)}">${escapeHtml(l)}</option>`).join('');
+  if (locs.includes(prev)) sel.value = prev;
+}
+
+function getFilterValues() {
+  return {
+    contributor: document.getElementById('search-contributor').value.trim(),
+    date: document.getElementById('date-filter').value,
+    location: document.getElementById('loc-filter').value,
+    quality: document.getElementById('qual-filter').value,
+    call_success: document.getElementById('call-filter').value,
+    sort: document.getElementById('sort-order').value,
+  };
+}
+
+function updateExportLinks(filters) {
+  const params = new URLSearchParams();
+  if (filters.contributor) params.set('contributor', filters.contributor);
+  if (filters.date) params.set('date', filters.date);
+  if (filters.location) params.set('location', filters.location);
+  if (filters.quality) params.set('quality', filters.quality);
+  if (filters.call_success !== '') params.set('call_success', filters.call_success);
+  if (filters.sort) params.set('sort', filters.sort);
+
+  const qs = params.toString();
+  const csvHref = `${API}/export/csv${qs ? `?${qs}` : ''}`;
+  const jsonHref = `${API}/export/json${qs ? `?${qs}` : ''}`;
+  document.getElementById('csv-export-btn').href = csvHref;
+  document.getElementById('csv-export-btn-2').href = csvHref;
+  document.getElementById('json-export-btn').href = jsonHref;
+}
+
+function getFilteredAndSorted() {
+  const f = getFilterValues();
+  updateExportLinks(f);
+
+  const contribLower = f.contributor.toLowerCase();
+  const filtered = allObs.filter((o) => {
+    if (contribLower && !String(o.contributor_name || '').toLowerCase().includes(contribLower)) return false;
+    if (f.date && o.recorded_date !== f.date) return false;
+    if (f.location && o.location !== f.location) return false;
+    if (f.quality && o.quality !== f.quality) return false;
+    if (f.call_success !== '' && String(o.call_success) !== f.call_success) return false;
+    return true;
+  });
+
+  filtered.sort((a, b) => {
+    if (f.sort === 'date_asc') {
+      return (a.recorded_date || '').localeCompare(b.recorded_date || '') || a.id - b.id;
+    }
+    if (f.sort === 'id_desc') {
+      return b.id - a.id;
+    }
+    return (b.recorded_date || '').localeCompare(a.recorded_date || '') || b.id - a.id;
+  });
+
+  return filtered;
+}
+
+function resetFilters() {
+  document.getElementById('search-contributor').value = '';
+  document.getElementById('date-filter').value = '';
+  document.getElementById('loc-filter').value = '';
+  document.getElementById('qual-filter').value = '';
+  document.getElementById('call-filter').value = '';
+  document.getElementById('sort-order').value = 'date_desc';
+  renderTable();
+}
+
+function renderTable() {
+  const wrap = document.getElementById('table-wrap');
+  const filtered = getFilteredAndSorted();
+  document.getElementById('count-badge').textContent = `${filtered.length} of ${allObs.length} readings`;
+
+  if (!filtered.length) {
+    wrap.innerHTML = `<div class="empty"><p>No readings match the current filter.</p></div>`;
+    return;
+  }
+
+  const rows = filtered.map((o) => {
+    const rc = o.rssi >= -65 ? 's' : o.rssi >= -85 ? 'm' : 'w';
+    const ts = o.submitted_at ? new Date(o.submitted_at).toLocaleString('en-IN') : '—';
+    return `<tr>
+      <td class="mono">${o.id}</td>
+      <td>${escapeHtml(o.contributor_name || '—')}</td>
+      <td class="mono">${escapeHtml(o.recorded_date || '—')}</td>
+      <td class="mono">${escapeHtml(o.recorded_time || o.time || '—')}</td>
+      <td>${escapeHtml(o.location)}</td>
+      <td class="rssi-val ${rc}">${o.rssi} dBm</td>
+      <td>${Number(o.call_success) === 1 ? '<span class="call-pill ok">✅ Connected</span>' : '<span class="call-pill fail">❌ Dropped</span>'}</td>
+      <td><span class="q-badge ${escapeHtml(o.quality)}">${escapeHtml(o.quality)}</span></td>
+      <td class="mono" style="font-size:.72rem;color:var(--txt3)">${escapeHtml(ts)}</td>
+    </tr>`;
+  }).join('');
+
+  wrap.innerHTML = `
+    <table>
+      <thead><tr>
+        <th>#</th>
+        <th>Contributor</th>
+        <th>Date</th>
+        <th>Time</th>
+        <th>College Location</th>
+        <th>RSSI</th>
+        <th>Call</th>
+        <th>Quality</th>
+        <th>Submitted At</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
+loadData();
+setInterval(loadData, 15000);
+</script>
+</body>
+</html>
